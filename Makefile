@@ -1,12 +1,11 @@
 .PHONY: build image nspawn service install uninstall reinstall
 
 NAME?=corphost
-PROFILE?=jammy
 
 build: image nspawn service
 
 image:
-	./make.sh image $(NAME) $(PROFILE)
+	./make.sh image $(NAME)
 
 nspawn:
 	./make.sh nspawn $(NAME)

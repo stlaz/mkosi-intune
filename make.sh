@@ -23,9 +23,24 @@ export _HOME="$HOME"
 
 _nspawn()
 {
-    echo '[Files]'
+    _runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$_UID}"
 
-    for _ in \
+    case "$WAYLAND_DISPLAY" in
+        /*) _wayland_socket="$WAYLAND_DISPLAY" ;;
+        *) _wayland_socket="$_runtime_dir/$WAYLAND_DISPLAY" ;;
+    esac
+
+    if [ -z "$WAYLAND_DISPLAY" ] || [ ! -S "$_wayland_socket" ]
+    then
+        echo "Wayland socket not available: ${WAYLAND_DISPLAY:-WAYLAND_DISPLAY is unset}" >&2
+        return 1
+    fi
+
+    echo '[Files]'
+    echo 'Bind=/dev/net/tun'
+    echo "BindReadOnly=$_wayland_socket:/run/host-wayland"
+
+    for _bind in \
         'Bind=/dev/dri' \
         "Bind=$_HOME/.kube" \
         "Bind=$_HOME/Desktop" \
@@ -34,28 +49,27 @@ _nspawn()
         "BindReadOnly=$_HOME/.tmux.conf" \
         "BindReadOnly=$_HOME/Documents" \
         'BindReadOnly=/run/pcscd/pcscd.comm' \
-        "BindReadOnly=/run/user/$_UID/pipewire-0:/run/host-pipewire" \
-        "BindReadOnly=/run/user/$_UID/pulse/native:/run/host-pulseaudio" \
-        "BindReadOnly=/run/user/$_UID/wayland-0:/run/host-wayland" \
+        "BindReadOnly=$_runtime_dir/pipewire-0:/run/host-pipewire" \
+        "BindReadOnly=$_runtime_dir/pulse/native:/run/host-pulseaudio" \
         'BindReadOnly=/tmp/.X11-unix'
     do
-        if [ -e "$( echo "$_" | cut -d= -f2 | sed 's/:.*//' )" ]
+        if [ -e "$( echo "$_bind" | cut -d= -f2 | sed 's/:.*//' )" ]
         then
-            echo "$_"
+            echo "$_bind"
         fi
     done
 
     echo ''
     echo '[Network]'
     echo '# If you want to give container access to host networking, then'
-    echo '# set this to "no" and uncomment Capability and ResolvConf below.'
+    echo '# set this to "no", uncomment Capability and set ResolvConf to "bind-host".'
     echo 'VirtualEthernet=yes'
 
     echo ''
     echo '[Exec]'
     echo 'PrivateUsers=no'
     echo '#Capability=CAP_NET_ADMIN'
-    echo '#ResolvConf=bind-host'
+    echo 'ResolvConf=off'
 }
 
 _service()
@@ -74,13 +88,9 @@ _service()
 
 case "$_action" in
     image)
-        if [ -z "$3" ]
-        then
-            exit 1
-        fi
         rm -rf "$_output_dst"
         mkdir "$_output_dst"
-        mkosi -f --image-id "$_name" --profile "$3"
+        mkosi -f --image-id "$_name"
     ;;
     nspawn)
         _nspawn > "$_nspawn_src"

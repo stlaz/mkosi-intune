@@ -19,5 +19,23 @@ useradd \
 
 passwd "$_USER"
 
+# Unprivileged builds archive everything as root-owned, so restore the home
+# directory ownership on every container boot. Not recursive on purpose, as
+# parts of the home are bind mounts from the host.
+{
+    echo "z $_HOME - $_UID $_GID"
+    for _skel in $( ls -A /etc/skel )
+    do
+        echo "z $_HOME/$_skel - $_UID $_GID"
+    done
+} > /etc/tmpfiles.d/home.conf
+
 echo 'auth optional pam_gnome_keyring.so' >> /etc/pam.d/common-auth
 echo 'session optional pam_gnome_keyring.so auto_start' >> /etc/pam.d/common-session
+
+systemctl enable systemd-networkd.service systemd-resolved.service
+ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+# pcscd is only installed as a dependency of yubikey-manager. The host's pcscd
+# socket is bind mounted into the container, so never run a second one here.
+systemctl mask pcscd.socket pcscd.service

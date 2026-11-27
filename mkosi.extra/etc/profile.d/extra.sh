@@ -1,5 +1,5 @@
 export DISPLAY=:0
-export PATH="/opt/microsoft/intune/bin:/opt/microsoft/microsoft-azurevpnclient:$PATH"
+export PATH="/opt/microsoft/intune/bin:$PATH"
 systemctl --user import-environment DISPLAY PATH
 
 _pulseaudio_socket=/run/host-pulseaudio
@@ -25,6 +25,10 @@ then
     export WAYLAND_DISPLAY="$_wayland_socket"
     systemctl --user import-environment WAYLAND_DISPLAY
 fi
+
+# D-Bus activated services such as the identity broker don't get the variables
+# imported into systemd above, so they would fail with "cannot open display".
+dbus-update-activation-environment DISPLAY PATH PULSE_SERVER PIPEWIRE_REMOTE WAYLAND_DISPLAY
 
 if ! systemctl -q --user is-active intune-agent.timer
 then
